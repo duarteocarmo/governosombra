@@ -222,11 +222,18 @@ fn get_transcript(e: &Episode) -> Result<()> {
 }
 
 pub async fn get_s3_client() -> Result<S3Client> {
-    let endpoint = env::var("CLOUDFLARE_ENDPOINT").context("CLOUDFLARE_ENDPOINT")?;
+    let endpoint = env::var("S3_ENDPOINT")
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .context("S3_ENDPOINT must be set and non-empty")?;
     let region = RegionProviderChain::default_provider().or_else("us-east-1");
     let config = aws_config::from_env().region(region).load().await;
     Ok(S3Client::from_conf(
-        S3Builder::from(&config).endpoint_url(endpoint).build(),
+        S3Builder::from(&config)
+            .endpoint_url(endpoint)
+            .force_path_style(true)
+            .build(),
     ))
 }
 async fn get_transcribed_episodes(c: &S3Client) -> Result<Vec<i32>> {
